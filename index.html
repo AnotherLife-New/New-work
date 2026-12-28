@@ -1,0 +1,98 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Antrenman Defteri</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px Bahnschrift,"Segoe UI",sans-serif;background:#e9ecef;color:#1c2127;display:grid;grid-template-columns:1fr 390px;height:100vh}
+main,aside{padding:20px;overflow:auto}aside{background:#fff}h1,h2{margin:0 0 12px}
+button,input,select{font:inherit;padding:7px 9px;border:1px solid #b8c0c8;border-radius:4px;background:#fff;color:inherit}button{cursor:pointer}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:10px}.bar h1{flex:1}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}#cal b{padding:4px}
+.d{min-height:84px;text-align:left;vertical-align:top;display:flex;flex-direction:column;gap:3px}.d.sel{outline:3px solid #1c2127}
+.d i{height:8px;border-radius:4px}.k{background:#1769c2}.a{background:#d32f2f}
+form{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}label{display:flex;flex-direction:column;font-size:12px}label input,label select{width:105px}
+.it{display:flex;gap:10px;align-items:center;border-left:8px solid;padding:6px;margin:6px 0;background:#f4f6f8}.it span{flex:1}
+.on{background:#1c2127;color:#fff}svg{width:76px;height:76px;flex:none}#pre svg{width:150px;height:150px}
+#kcal{font-size:30px}
+</style>
+<main>
+<div class="bar"><h1 id="ay"></h1><button onclick="mv(-1)">Önceki ay</button><button onclick="mv(1)">Sonraki ay</button></div>
+<div id="cal"></div>
+<h2 style="margin-top:20px">Bilgilerim</h2>
+<form id="prof">
+<label>Cinsiyet<select name="s"><option value="5">Erkek</option><option value="-161">Kadın</option></select></label>
+<label>Yaş<input name="y" type="number" min="14" max="90"></label>
+<label>Boy (cm)<input name="b" type="number" min="120" max="230"></label>
+<label>Kilo (kg)<input name="k" type="number" min="35" max="250" step="0.1"></label>
+</form>
+</main>
+<aside>
+<h2 id="gun"></h2><div id="kcal"></div><div id="det"></div><div id="list"></div>
+<button onclick="kopya()">Bu günü 4 hafta tekrarla</button>
+<h2 style="margin-top:18px">Hareket ekle</h2>
+<div class="bar"><button id="bk" onclick="kat('k')">Kardiyo</button><button id="ba" onclick="kat('a')">Ağırlık</button></div>
+<select id="ex" onchange="alan()" style="width:100%"></select><div id="pre"></div>
+<form id="add" onsubmit="ekle(event)"></form>
+</aside>
+<script>
+const $=id=>document.getElementById(id);
+// ad: [animasyon, MET]  (kardiyoda yürü/koş MET değeri hızdan hesaplanır)
+const EX={k:{'Yürüyüş':['walk','w'],'Eğimli yürüyüş':['incline','w'],'Koşu':['run','r'],'Bisiklet':['bike',7],'Eliptik':['walk',5],'İp atlama':['jump',11]},
+a:{'Dumbbell press':['bench',5],'Omuz press':['ohp',5],'Lateral raise':['lat',3.5],'Biceps curl':['curl',3.5],'Triceps pushdown':['push',3.5],'Lat pulldown':['pull',5],'Barbell row':['row',5],'Squat':['squat',6],'Deadlift':['dead',6],'Lunge':['lunge',5],'Şınav':['sinav',5],'Mekik':['crunch',3.8]}};
+// noktalar: baş, omuz, kalça, dirsek1, el1, dirsek2, el2, diz1, ayak1, diz2, ayak2
+const ST='50,18 50,30 50,58 ',LEG=' 44,74 42,92 56,74 58,92';
+const P={
+walk:[ST+'42,44 36,54 58,44 66,52 60,72 70,91 45,75 32,89',ST+'58,44 66,52 42,44 36,54 45,75 32,89 60,72 70,91'],
+run:['58,18 54,30 48,56 40,40 48,50 66,42 72,30 66,66 68,86 36,70 20,66','58,18 54,30 48,56 66,42 72,30 40,40 48,50 36,70 20,66 66,66 68,86'],
+bike:['66,24 60,34 40,56 62,48 74,52 62,48 74,52 62,58 56,72 52,70 44,88','66,24 60,34 40,56 62,48 74,52 62,48 74,52 52,70 44,88 62,58 56,72'],
+jump:[ST+'38,44 28,52 62,44 72,52'+LEG,'50,8 50,20 50,48 38,34 28,42 62,34 72,42 44,64 42,80 56,64 58,80'],
+bench:['18,62 30,64 58,66 26,78 28,56 34,78 36,56 74,54 78,88 72,56 74,88','18,62 30,64 58,66 30,46 30,28 36,46 36,28 74,54 78,88 72,56 74,88'],
+ohp:[ST+'32,40 34,24 68,40 66,24'+LEG,ST+'38,18 42,4 62,18 58,4'+LEG],
+lat:[ST+'40,44 38,58 60,44 62,58'+LEG,ST+'32,32 16,32 68,32 84,32'+LEG],
+curl:[ST+'48,45 52,60 52,45 56,60'+LEG,ST+'48,45 62,34 52,45 66,34'+LEG],
+push:[ST+'48,45 62,36 52,45 66,36'+LEG,ST+'48,45 54,60 52,45 58,60'+LEG],
+pull:['46,28 46,40 46,68 36,24 34,8 56,24 58,8 68,68 68,90 66,70 64,90','46,28 46,40 46,68 30,54 36,38 62,54 56,38 68,68 68,90 66,70 64,90'],
+row:['74,34 64,40 38,54 62,56 62,70 66,56 66,70 46,72 42,92 50,72 48,92','74,34 64,40 38,54 50,38 58,52 54,38 62,52 46,72 42,92 50,72 48,92'],
+squat:[ST+'58,42 52,30 60,42 54,30'+LEG,'56,36 52,48 38,70 62,60 54,48 64,60 56,48 62,72 48,92 64,72 52,92'],
+dead:['76,44 66,48 36,56 64,62 62,76 68,62 66,76 54,70 50,92 58,70 54,92',ST+'50,45 52,60 54,45 56,60'+LEG],
+lunge:[ST+'48,45 48,60 52,45 52,60'+LEG,'50,30 50,42 50,68 48,56 48,70 52,56 52,70 68,68 68,92 40,88 22,90'],
+sinav:['80,48 70,52 46,66 70,70 70,88 72,70 72,88 30,76 14,86 32,78 16,88','80,68 70,72 46,78 58,70 70,88 60,70 72,88 30,82 14,86 32,84 16,88'],
+crunch:['16,80 28,82 56,84 30,70 22,72 32,70 24,74 70,64 82,86 68,66 80,88','34,54 40,64 56,84 50,58 40,50 52,60 42,52 70,64 82,86 68,66 80,88']};
+P.incline=P.walk;
+const svg=m=>`<svg viewBox="0 0 100 100" data-m="${m}"></svg>`;
+function ciz(){const t=(1-Math.cos(Date.now()/350))/2;document.querySelectorAll('svg[data-m]').forEach(s=>{
+const m=s.dataset.m,[A,B]=P[m].map(q=>q.split(' ').map(n=>n.split(',').map(Number)));
+const p=A.map((a,i)=>[a[0]+(B[i][0]-a[0])*t,a[1]+(B[i][1]-a[1])*t]);
+const l=(c,...i)=>`<polyline points="${i.map(n=>p[n])}" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
+const agir=['bench','ohp','lat','curl','push','pull','row','squat','dead','lunge'].includes(m);
+s.innerHTML=`<path d="M4 ${m=='incline'?'99L96 84':'95H96'}" stroke="#aab" stroke-width="2"/>`+l('#7d8894',1,5,6)+l('#7d8894',2,9,10)+l('#1c2127',1,2,7,8)+l('#1c2127',1,3,4)+`<circle cx="${p[0][0]}" cy="${p[0][1]}" r="8" fill="#1c2127"/>`+(agir?[4,6].map(i=>`<circle cx="${p[i][0]}" cy="${p[i][1]}" r="6" fill="#d32f2f"/>`).join(''):'')});}
+setInterval(ciz,50);
+let D={prof:{},gun:{}},C='k',now=new Date(),ay=new Date(now.getFullYear(),now.getMonth(),1);
+try{D=JSON.parse(localStorage.defter)||D}catch(e){}
+const key=d=>d.toLocaleDateString('sv');let sec=key(now);
+const save=()=>localStorage.defter=JSON.stringify(D);
+function yak(x){const kg=+D.prof.k||0,[,met]=EX[x.c][x.n];let M=met,dk=x.dk;
+if(met=='w'||met=='r'){const v=x.hiz*1000/60,g=(x.egim||0)/100,r=met=='r';M=((r?.2:.1)*v+(r?.9:1.8)*v*g+3.5)/3.5}
+if(x.c=='a')dk=x.set*(x.tek*4/60+1.5);
+return Math.max(0,M-1)*kg*dk/60}
+function goster(){
+$('ay').textContent=ay.toLocaleDateString('tr',{month:'long',year:'numeric'});
+let h=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'].map(g=>`<b>${g}</b>`).join('')+'<span></span>'.repeat((ay.getDay()+6)%7);
+for(let d=new Date(ay);d.getMonth()==ay.getMonth();d.setDate(d.getDate()+1)){const k=key(d);
+h+=`<button class="d ${k==sec?'sel':''}" onclick="sec='${k}';goster()">${d.getDate()}${(D.gun[k]||[]).map(x=>`<i class="${x.c}"></i>`).join('')}</button>`}
+$('cal').innerHTML=h;
+$('gun').textContent=new Date(sec+'T12:00').toLocaleDateString('tr',{weekday:'long',day:'numeric',month:'long'});
+const L=D.gun[sec]||[],p=D.prof;
+if(p.y&&p.b&&p.k){const baz=(10*p.k+6.25*p.b-5*p.y+ +(p.s||5))*1.2,sp=L.reduce((t,x)=>t+yak(x),0);
+$('kcal').textContent=`≈ ${Math.round(baz+sp)} kcal`;$('det').textContent=`Günlük yaşam ${Math.round(baz)} + antrenman ${Math.round(sp)} (tahmini)`}
+else{$('kcal').textContent='';$('det').textContent='Kalori hesabı için yaş, boy ve kilonu gir.'}
+$('list').innerHTML=L.map((x,i)=>`<div class="it" style="border-color:${x.c=='k'?'#1769c2':'#d32f2f'}">${svg(EX[x.c][x.n][0])}<span><b>${x.n}</b><br>${x.c=='a'?`${x.set} × ${x.tek}, ${x.kg} kg`:`${x.dk} dk${x.hiz?`, ${x.hiz} km/sa`:''}${x.egim?`, %${x.egim} eğim`:''}`}<br>${p.k?Math.round(yak(x))+' kcal':''}</span><button onclick="sil(${i})">Sil</button></div>`).join('')||'<p>Bu güne henüz hareket eklemedin. Aşağıdan seç.</p>';
+}
+function kat(c){C=c;$('bk').className=c=='k'?'on':'';$('ba').className=c=='a'?'on':'';$('ex').innerHTML=Object.keys(EX[c]).map(n=>`<option>${n}</option>`).join('');alan()}
+function alan(){const [m,met]=EX[C][$('ex').value];$('pre').innerHTML=svg(m);
+const f=(n,t,v,min=0)=>`<label>${t}<input name="${n}" type="number" step="any" min="${min}" value="${v}" required></label>`;
+$('add').innerHTML=(C=='a'?f('set','Set',3,1)+f('tek','Tekrar',10,1)+f('kg','Ağırlık (kg)',10):f('dk','Süre (dk)',30,1)+(typeof met=='string'?f('hiz','Hız (km/sa)',met=='r'?8:5,1):'')+(m=='incline'?f('egim','Eğim (%)',10):''))+'<button>Güne ekle</button>'}
+function ekle(e){e.preventDefault();const x={c:C,n:$('ex').value};new FormData($('add')).forEach((v,k)=>x[k]=+v);(D.gun[sec]||=[]).push(x);save();goster()}
+function sil(i){D.gun[sec].splice(i,1);save();goster()}
+function kopya(){if(!D.gun[sec]?.length)return;for(let i=1;i<=4;i++){const d=new Date(sec+'T12:00');d.setDate(d.getDate()+7*i);const k=key(d);if(!D.gun[k]?.length)D.gun[k]=D.gun[sec].map(x=>({...x}))}save();goster()}
+function mv(n){ay.setMonth(ay.getMonth()+n);goster()}
+for(const el of $('prof').elements){if(D.prof[el.name])el.value=D.prof[el.name];el.oninput=()=>{D.prof[el.name]=el.value;save();goster()}}
+kat('k');goster();
+</script></html>
